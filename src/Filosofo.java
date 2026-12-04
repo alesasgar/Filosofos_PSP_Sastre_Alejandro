@@ -34,7 +34,7 @@ public class Filosofo implements Runnable {
                 pensar();
                 comer();
             }
-            mesa.log(nombre() + " ha terminado de cenar.");
+            mesa.log(nombre() + " ha terminado de cenar (" + mesa.getComidas(id) + " comidas).");
         } catch (InterruptedException e) {
             mesa.log(nombre() + " ha sido interrumpido.");
             Thread.currentThread().interrupt();
@@ -66,7 +66,9 @@ public class Filosofo implements Runnable {
                     mesa.log(nombre() + " coge el tenedor derecho " + der);
 
                     // 4. Comer
-                    mesa.log(nombre() + " está COMIENDO con los tenedores " + izq + " y " + der);
+                    int n = mesa.registrarComida(id);
+                    mesa.log(nombre() + " está COMIENDO con los tenedores " + izq + " y " + der
+                            + " (comida nº " + n + ")");
                     Thread.sleep(ThreadLocalRandom.current().nextInt(200, 500));
                 } finally {
                     mesa.log(nombre() + " suelta el tenedor derecho " + der);

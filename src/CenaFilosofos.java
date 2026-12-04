@@ -5,27 +5,48 @@
  *  - Exclusión mutua: cada tenedor es un Semaphore(1, true).
  *  - Interbloqueo:    semáforo "camarero" con N-1 permisos.
  *  - Inanición:       todos los semáforos son justos (fairness = true, orden FIFO).
+ *
+ * Uso: java CenaFilosofos [numFilosofos] [rondas]
  */
 public class CenaFilosofos {
 
-    private static final int NUM_FILOSOFOS = 5;
-    private static final int RONDAS = 3;
-
     public static void main(String[] args) throws InterruptedException {
-        Mesa mesa = new Mesa(NUM_FILOSOFOS);
-        Thread[] hilos = new Thread[NUM_FILOSOFOS];
+        int numFilosofos = args.length > 0 ? Integer.parseInt(args[0]) : 5;
+        int rondas = args.length > 1 ? Integer.parseInt(args[1]) : 5;
 
-        mesa.log("Empieza la cena: " + NUM_FILOSOFOS + " filósofos, " + RONDAS + " comidas cada uno.");
+        if (numFilosofos < 2) {
+            System.out.println("Hacen falta al menos 2 filósofos.");
+            return;
+        }
 
-        for (int i = 0; i < NUM_FILOSOFOS; i++) {
-            hilos[i] = new Thread(new Filosofo(i, mesa, RONDAS), "Filosofo-" + i);
+        Mesa mesa = new Mesa(numFilosofos);
+        Thread[] hilos = new Thread[numFilosofos];
+
+        mesa.log("Empieza la cena: " + numFilosofos + " filósofos, " + rondas + " comidas cada uno.");
+
+        for (int i = 0; i < numFilosofos; i++) {
+            hilos[i] = new Thread(new Filosofo(i, mesa, rondas), "Filosofo-" + i);
             hilos[i].start();
         }
 
+        // Esperamos a que todos terminen
         for (Thread hilo : hilos) {
             hilo.join();
         }
 
-        mesa.log("Fin de la cena");
+        // Resumen: si todos han comido sus rondas, no ha habido interbloqueo ni inanición
+        System.out.println();
+        System.out.println("===== RESUMEN DE LA CENA =====");
+        boolean todosComieron = true;
+        for (int i = 0; i < numFilosofos; i++) {
+            int c = mesa.getComidas(i);
+            System.out.println("Filósofo " + i + ": " + c + " comidas");
+            if (c != rondas) {
+                todosComieron = false;
+            }
+        }
+        System.out.println(todosComieron
+                ? "Todos los filósofos han comido: sin interbloqueo ni inanición."
+                : "ATENCIÓN: algún filósofo no ha comido todas sus rondas.");
     }
 }

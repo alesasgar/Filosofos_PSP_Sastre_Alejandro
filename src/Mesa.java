@@ -32,11 +32,14 @@ public class Mesa {
 
     /** Filósofo que tiene cada tenedor (-1 = libre). Solo se usa para comprobar la exclusión mutua. */
     private final int[] duenoTenedor;
+    /** Veces que ha comido cada filósofo. Protegido por el monitor de la mesa (synchronized). */
+    private final int[] comidas;
 
     public Mesa(int numFilosofos) {
         this.numFilosofos = numFilosofos;
         this.tenedores = new Semaphore[numFilosofos];
         this.duenoTenedor = new int[numFilosofos];
+        this.comidas = new int[numFilosofos];
 
         for (int i = 0; i < numFilosofos; i++) {
             // 1 permiso -> tenedor libre; fairness = true -> orden FIFO
@@ -95,6 +98,15 @@ public class Mesa {
         if (duenoTenedor[tenedor] == idFilosofo) {
             duenoTenedor[tenedor] = -1;
         }
+    }
+
+    /** Suma una comida al contador del filósofo (acceso protegido). */
+    public synchronized int registrarComida(int idFilosofo) {
+        return ++comidas[idFilosofo];
+    }
+
+    public synchronized int getComidas(int idFilosofo) {
+        return comidas[idFilosofo];
     }
 
     public int getNumFilosofos() {
