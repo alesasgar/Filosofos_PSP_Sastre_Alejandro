@@ -1,17 +1,29 @@
 import java.util.Random;
+import java.util.concurrent.Semaphore;
 
 /**
  * Filósofo de la cena. Cada filósofo es un hilo que alterna entre pensar y comer.
+ * Para comer necesita los dos tenedores que tiene a los lados.
  */
 public class Filosofo implements Runnable {
 
     private final int id;
     private final int rondas;
+    private final Semaphore tenedorIzq;
+    private final Semaphore tenedorDer;
+    private final int numIzq;
+    private final int numDer;
     private final Random random = new Random();
 
-    public Filosofo(int id, int rondas) {
+    public Filosofo(int id, int rondas, Semaphore[] tenedores) {
         this.id = id;
         this.rondas = rondas;
+        // El tenedor izquierdo tiene el mismo número que el filósofo
+        // y el derecho es el siguiente (el último comparte con el 0)
+        this.numIzq = id;
+        this.numDer = (id + 1) % tenedores.length;
+        this.tenedorIzq = tenedores[numIzq];
+        this.tenedorDer = tenedores[numDer];
     }
 
     @Override
@@ -33,8 +45,22 @@ public class Filosofo implements Runnable {
     }
 
     private void comer() throws InterruptedException {
-        // TODO: coger los tenedores antes de comer
+        System.out.println("Filósofo " + id + " está HAMBRIENTO");
+
+        // Cada tenedor es un semáforo de 1 permiso, así que solo
+        // un filósofo puede tenerlo a la vez
+        tenedorIzq.acquire();
+        System.out.println("Filósofo " + id + " coge el tenedor " + numIzq);
+        tenedorDer.acquire();
+        System.out.println("Filósofo " + id + " coge el tenedor " + numDer);
+
         System.out.println("Filósofo " + id + " está COMIENDO");
         Thread.sleep(200 + random.nextInt(300));
+
+        tenedorDer.release();
+        tenedorIzq.release();
+        System.out.println("Filósofo " + id + " suelta los tenedores " + numIzq + " y " + numDer);
+
+        // OJO: si los 5 cogen el izquierdo a la vez se quedan bloqueados (interbloqueo)
     }
 }
