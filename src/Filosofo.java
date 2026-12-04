@@ -52,21 +52,30 @@ public class Filosofo implements Runnable {
         // Antes de coger los tenedores pide permiso al camarero.
         // El camarero solo deja intentar comer a N-1 filósofos a la vez
         camarero.acquire();
+        try {
+            // Cada tenedor es un semáforo de 1 permiso, así que solo
+            // un filósofo puede tenerlo a la vez
+            tenedorIzq.acquire();
+            try {
+                System.out.println("Filósofo " + id + " coge el tenedor " + numIzq);
+                tenedorDer.acquire();
+                try {
+                    System.out.println("Filósofo " + id + " coge el tenedor " + numDer);
 
-        // Cada tenedor es un semáforo de 1 permiso, así que solo
-        // un filósofo puede tenerlo a la vez
-        tenedorIzq.acquire();
-        System.out.println("Filósofo " + id + " coge el tenedor " + numIzq);
-        tenedorDer.acquire();
-        System.out.println("Filósofo " + id + " coge el tenedor " + numDer);
-
-        System.out.println("Filósofo " + id + " está COMIENDO");
-        Thread.sleep(200 + random.nextInt(300));
-
-        tenedorDer.release();
-        tenedorIzq.release();
-        System.out.println("Filósofo " + id + " suelta los tenedores " + numIzq + " y " + numDer);
-
-        camarero.release();
+                    System.out.println("Filósofo " + id + " está COMIENDO");
+                    Thread.sleep(200 + random.nextInt(300));
+                } finally {
+                    // Los release van en finally para que, aunque el hilo se
+                    // interrumpa comiendo, nunca se quede un tenedor sin soltar
+                    System.out.println("Filósofo " + id + " suelta el tenedor " + numDer);
+                    tenedorDer.release();
+                }
+            } finally {
+                System.out.println("Filósofo " + id + " suelta el tenedor " + numIzq);
+                tenedorIzq.release();
+            }
+        } finally {
+            camarero.release();
+        }
     }
 }
