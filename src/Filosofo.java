@@ -11,13 +11,15 @@ public class Filosofo implements Runnable {
     private final int rondas;
     private final Semaphore tenedorIzq;
     private final Semaphore tenedorDer;
+    private final Semaphore camarero;
     private final int numIzq;
     private final int numDer;
     private final Random random = new Random();
 
-    public Filosofo(int id, int rondas, Semaphore[] tenedores) {
+    public Filosofo(int id, int rondas, Semaphore[] tenedores, Semaphore camarero) {
         this.id = id;
         this.rondas = rondas;
+        this.camarero = camarero;
         // El tenedor izquierdo tiene el mismo número que el filósofo
         // y el derecho es el siguiente (el último comparte con el 0)
         this.numIzq = id;
@@ -47,6 +49,10 @@ public class Filosofo implements Runnable {
     private void comer() throws InterruptedException {
         System.out.println("Filósofo " + id + " está HAMBRIENTO");
 
+        // Antes de coger los tenedores pide permiso al camarero.
+        // El camarero solo deja intentar comer a N-1 filósofos a la vez
+        camarero.acquire();
+
         // Cada tenedor es un semáforo de 1 permiso, así que solo
         // un filósofo puede tenerlo a la vez
         tenedorIzq.acquire();
@@ -61,6 +67,6 @@ public class Filosofo implements Runnable {
         tenedorIzq.release();
         System.out.println("Filósofo " + id + " suelta los tenedores " + numIzq + " y " + numDer);
 
-        // OJO: si los 5 cogen el izquierdo a la vez se quedan bloqueados (interbloqueo)
+        camarero.release();
     }
 }

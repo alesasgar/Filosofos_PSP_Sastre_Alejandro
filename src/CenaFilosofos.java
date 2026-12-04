@@ -15,9 +15,14 @@ public class CenaFilosofos {
             tenedores[i] = new Semaphore(1);
         }
 
+        // Camarero con N-1 permisos para evitar el interbloqueo:
+        // si como mucho hay N-1 filósofos intentando comer con N tenedores,
+        // al menos uno siempre consigue los dos tenedores y puede comer
+        Semaphore camarero = new Semaphore(NUM_FILOSOFOS - 1);
+
         Thread[] hilos = new Thread[NUM_FILOSOFOS];
         for (int i = 0; i < NUM_FILOSOFOS; i++) {
-            hilos[i] = new Thread(new Filosofo(i, RONDAS, tenedores));
+            hilos[i] = new Thread(new Filosofo(i, RONDAS, tenedores, camarero));
             hilos[i].start();
         }
 
