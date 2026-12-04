@@ -1,31 +1,30 @@
-import java.util.Random;
-import java.util.concurrent.Semaphore;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Filósofo de la cena. Cada filósofo es un hilo que alterna entre pensar y comer.
- * Para comer necesita los dos tenedores que tiene a los lados.
+ * Un filósofo es un hilo que alterna entre PENSANDO, HAMBRIENTO y COMIENDO
+ * un número fijo de veces (rondas).
+ *
+ * Protocolo para comer:
+ *   1. Pedir sitio al camarero (semáforo con N-1 permisos).
+ *   2. Coger el tenedor izquierdo.
+ *   3. Coger el tenedor derecho.
+ *   4. Comer.
+ *   5. Soltar los tenedores y devolver el sitio al camarero.
+ *
+ * Cada acquire() tiene su release() en un bloque finally, de forma que si el
+ * hilo se interrumpe a mitad nunca se queda un tenedor ni un permiso del
+ * camarero sin devolver.
  */
 public class Filosofo implements Runnable {
 
     private final int id;
+    private final Mesa mesa;
     private final int rondas;
-    private final Semaphore tenedorIzq;
-    private final Semaphore tenedorDer;
-    private final Semaphore camarero;
-    private final int numIzq;
-    private final int numDer;
-    private final Random random = new Random();
 
-    public Filosofo(int id, int rondas, Semaphore[] tenedores, Semaphore camarero) {
+    public Filosofo(int id, Mesa mesa, int rondas) {
         this.id = id;
+        this.mesa = mesa;
         this.rondas = rondas;
-        this.camarero = camarero;
-        // El tenedor izquierdo tiene el mismo número que el filósofo
-        // y el derecho es el siguiente (el último comparte con el 0)
-        this.numIzq = id;
-        this.numDer = (id + 1) % tenedores.length;
-        this.tenedorIzq = tenedores[numIzq];
-        this.tenedorDer = tenedores[numDer];
     }
 
     @Override
@@ -35,47 +34,55 @@ public class Filosofo implements Runnable {
                 pensar();
                 comer();
             }
-            System.out.println("Filósofo " + id + " ha terminado de cenar");
+            mesa.log(nombre() + " ha terminado de cenar.");
         } catch (InterruptedException e) {
-            System.out.println("Filósofo " + id + " interrumpido");
+            mesa.log(nombre() + " ha sido interrumpido.");
+            Thread.currentThread().interrupt();
         }
     }
 
     private void pensar() throws InterruptedException {
-        System.out.println("Filósofo " + id + " está PENSANDO");
-        Thread.sleep(200 + random.nextInt(400));
+        mesa.log(nombre() + " está PENSANDO");
+        Thread.sleep(ThreadLocalRandom.current().nextInt(200, 600));
     }
 
     private void comer() throws InterruptedException {
-        System.out.println("Filósofo " + id + " está HAMBRIENTO");
+        int izq = mesa.tenedorIzquierdo(id);
+        int der = mesa.tenedorDerecho(id);
 
-        // Antes de coger los tenedores pide permiso al camarero.
-        // El camarero solo deja intentar comer a N-1 filósofos a la vez
-        camarero.acquire();
+        mesa.log(nombre() + " está HAMBRIENTO (quiere los tenedores " + izq + " y " + der + ")");
+
+        // 1. Permiso del camarero: como mucho N-1 filósofos compiten por los tenedores
+        mesa.pedirSitio();
         try {
-            // Cada tenedor es un semáforo de 1 permiso, así que solo
-            // un filósofo puede tenerlo a la vez
-            tenedorIzq.acquire();
+            // 2. Tenedor izquierdo
+            mesa.cogerTenedor(id, izq);
             try {
-                System.out.println("Filósofo " + id + " coge el tenedor " + numIzq);
-                tenedorDer.acquire();
-                try {
-                    System.out.println("Filósofo " + id + " coge el tenedor " + numDer);
+                mesa.log(nombre() + " coge el tenedor izquierdo " + izq);
 
-                    System.out.println("Filósofo " + id + " está COMIENDO");
-                    Thread.sleep(200 + random.nextInt(300));
+                // 3. Tenedor derecho
+                mesa.cogerTenedor(id, der);
+                try {
+                    mesa.log(nombre() + " coge el tenedor derecho " + der);
+
+                    // 4. Comer
+                    mesa.log(nombre() + " está COMIENDO con los tenedores " + izq + " y " + der);
+                    Thread.sleep(ThreadLocalRandom.current().nextInt(200, 500));
                 } finally {
-                    // Los release van en finally para que, aunque el hilo se
-                    // interrumpa comiendo, nunca se quede un tenedor sin soltar
-                    System.out.println("Filósofo " + id + " suelta el tenedor " + numDer);
-                    tenedorDer.release();
+                    mesa.log(nombre() + " suelta el tenedor derecho " + der);
+                    mesa.soltarTenedor(id, der);
                 }
             } finally {
-                System.out.println("Filósofo " + id + " suelta el tenedor " + numIzq);
-                tenedorIzq.release();
+                mesa.log(nombre() + " suelta el tenedor izquierdo " + izq);
+                mesa.soltarTenedor(id, izq);
             }
         } finally {
-            camarero.release();
+            // 5. Devolver el sitio al camarero
+            mesa.liberarSitio();
         }
+    }
+
+    private String nombre() {
+        return "Filósofo " + id;
     }
 }
